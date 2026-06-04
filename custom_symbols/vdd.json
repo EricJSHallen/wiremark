@@ -1,0 +1,25 @@
+{
+  "key": "vdd",
+  "name": "VDD",
+  "terminals": [
+    [
+      0,
+      0
+    ]
+  ],
+  "primitives": [
+    {
+      "type": "line",
+      "points": [
+        [
+          -20,
+          7
+        ],
+        [
+          20,
+          -7
+        ]
+      ]
+    }
+  ]
+}

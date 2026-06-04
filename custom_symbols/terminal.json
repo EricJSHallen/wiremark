@@ -1,0 +1,21 @@
+{
+  "key": "terminal",
+  "name": "terminal",
+  "terminals": [
+    [
+      0,
+      0
+    ]
+  ],
+  "primitives": [
+    {
+      "type": "ellipse",
+      "rect": [
+        -10,
+        -5,
+        10,
+        10
+      ]
+    }
+  ]
+}

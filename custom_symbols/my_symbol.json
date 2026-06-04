@@ -1,0 +1,51 @@
+{
+  "key": "my_symbol",
+  "name": "My Symbol",
+  "terminals": [
+    [
+      -40,
+      0
+    ],
+    [
+      40,
+      0
+    ]
+  ],
+  "primitives": [
+    {
+      "type": "line",
+      "points": [
+        [
+          -40,
+          0
+        ],
+        [
+          -20,
+          0
+        ]
+      ]
+    },
+    {
+      "type": "rect",
+      "rect": [
+        -20,
+        -20,
+        40,
+        40
+      ]
+    },
+    {
+      "type": "line",
+      "points": [
+        [
+          20,
+          0
+        ],
+        [
+          40,
+          0
+        ]
+      ]
+    }
+  ]
+}
