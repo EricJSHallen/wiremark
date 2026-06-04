@@ -1064,6 +1064,18 @@ class CircuitCanvas(QGraphicsView):
         self.resetTransform()
         self._zoom = 1.0
 
+    def fit_to_circuit(self) -> None:
+        bounds = QRectF()
+        for item in self.document_graphics_items:
+            item_bounds = item.sceneBoundingRect()
+            bounds = item_bounds if bounds.isNull() else bounds.united(item_bounds)
+        if bounds.isNull() or bounds.isEmpty():
+            bounds = self.scene.sceneRect()
+        bounds = bounds.adjusted(-40, -40, 40, 40)
+        self.resetTransform()
+        self.fitInView(bounds, Qt.AspectRatioMode.KeepAspectRatio)
+        self._zoom = self.transform().m11()
+
     def toggle_grid(self) -> None:
         self.grid_visible = not self.grid_visible
         self.viewport().update()

@@ -24,9 +24,11 @@ from wiremark.components import COMPONENTS
 from wiremark.custom_symbols import custom_symbol_dir, custom_symbols, load_custom_symbols
 from wiremark.document import Document
 from wiremark.export import export_scene_png
+from wiremark.keybindings import load_keybinding_overrides, resolved_keybindings, save_keybinding_overrides
 from wiremark.options import ToolOptions
 from wiremark.tools import Tool
 from wiremark.ui.export_dialog import ExportOptionsDialog
+from wiremark.ui.keybindings_dialog import KeybindingsDialog
 from wiremark.ui.properties_panel import PropertiesPanel
 from wiremark.ui.symbol_editor import SymbolEditorDialog
 from wiremark.ui.toolbar import MainToolBar
@@ -49,6 +51,8 @@ class MainWindow(QMainWindow):
         self.current_tool = Tool.SELECT
         self.untitled_count = 0
         self.tool_options = ToolOptions()
+        self.actions_by_id: dict[str, QAction] = {}
+        self.keybinding_overrides = load_keybinding_overrides()
 
         self.tabs = QTabWidget()
         self.tabs.setTabsClosable(True)
@@ -101,21 +105,25 @@ class MainWindow(QMainWindow):
         new_action = QAction("New", self)
         new_action.setShortcut(QKeySequence.StandardKey.New)
         new_action.triggered.connect(self.new_document)
+        self.register_action("file.new", new_action)
         file_menu.addAction(new_action)
 
         open_action = QAction("Open", self)
         open_action.setShortcut(QKeySequence.StandardKey.Open)
         open_action.triggered.connect(self.open_document)
+        self.register_action("file.open", open_action)
         file_menu.addAction(open_action)
 
         save_action = QAction("Save", self)
         save_action.setShortcut(QKeySequence.StandardKey.Save)
         save_action.triggered.connect(self.save_document)
+        self.register_action("file.save", save_action)
         file_menu.addAction(save_action)
 
         save_as_action = QAction("Save As", self)
         save_as_action.setShortcut(QKeySequence.StandardKey.SaveAs)
         save_as_action.triggered.connect(self.save_document_as)
+        self.register_action("file.save_as", save_as_action)
         file_menu.addAction(save_as_action)
 
         file_menu.addSeparator()
@@ -137,12 +145,14 @@ class MainWindow(QMainWindow):
         quit_action = QAction("Quit", self)
         quit_action.setShortcut(QKeySequence.StandardKey.Quit)
         quit_action.triggered.connect(self.close)
+        self.register_action("file.quit", quit_action)
         file_menu.addAction(quit_action)
 
         edit_menu = self.menuBar().addMenu("Edit")
         undo_action = QAction("Undo", self)
         undo_action.setShortcut(QKeySequence.StandardKey.Undo)
         undo_action.triggered.connect(lambda: self.current_canvas_action("undo"))
+        self.register_action("edit.undo", undo_action)
         edit_menu.addAction(undo_action)
         redo_action = QAction("Redo", self)
         redo_action.setShortcuts([
@@ -150,58 +160,75 @@ class MainWindow(QMainWindow):
             QKeySequence("Ctrl+Shift+Z"),
         ])
         redo_action.triggered.connect(lambda: self.current_canvas_action("redo"))
+        self.register_action("edit.redo", redo_action)
         edit_menu.addAction(redo_action)
         edit_menu.addSeparator()
         edit_menu.addAction("Cut")
         copy_action = QAction("Copy", self)
         copy_action.setShortcut(QKeySequence.StandardKey.Copy)
         copy_action.triggered.connect(lambda: self.current_canvas_action("copy_selected_items"))
+        self.register_action("edit.copy", copy_action)
         edit_menu.addAction(copy_action)
         paste_action = QAction("Paste", self)
         paste_action.setShortcut(QKeySequence.StandardKey.Paste)
         paste_action.triggered.connect(lambda: self.current_canvas_action("paste_clipboard_items"))
+        self.register_action("edit.paste", paste_action)
         edit_menu.addAction(paste_action)
         delete_action = QAction("Delete", self)
         delete_action.setShortcut(QKeySequence(Qt.Key.Key_Delete))
         delete_action.triggered.connect(lambda: self.current_canvas_action("delete_selected_items"))
+        self.register_action("edit.delete", delete_action)
         edit_menu.addAction(delete_action)
         edit_menu.addAction("Duplicate")
         rotate_action = QAction("Rotate", self)
         rotate_action.setShortcut(QKeySequence("R"))
         rotate_action.triggered.connect(lambda: self.current_canvas_action("rotate_current_context"))
+        self.register_action("edit.rotate", rotate_action)
         edit_menu.addAction(rotate_action)
 
         arrange_menu = self.menuBar().addMenu("Arrange")
         bring_forward_action = QAction("Bring Forward", self)
         bring_forward_action.setShortcut(QKeySequence("Ctrl+]"))
         bring_forward_action.triggered.connect(lambda: self.current_canvas_action("bring_selected_forward"))
+        self.register_action("arrange.bring_forward", bring_forward_action)
         arrange_menu.addAction(bring_forward_action)
         send_backward_action = QAction("Send Backward", self)
         send_backward_action.setShortcut(QKeySequence("Ctrl+["))
         send_backward_action.triggered.connect(lambda: self.current_canvas_action("send_selected_backward"))
+        self.register_action("arrange.send_backward", send_backward_action)
         arrange_menu.addAction(send_backward_action)
         bring_to_front_action = QAction("Bring To Front", self)
         bring_to_front_action.setShortcut(QKeySequence("Ctrl+Shift+]"))
         bring_to_front_action.triggered.connect(lambda: self.current_canvas_action("bring_selected_to_front"))
+        self.register_action("arrange.bring_to_front", bring_to_front_action)
         arrange_menu.addAction(bring_to_front_action)
         send_to_back_action = QAction("Send To Back", self)
         send_to_back_action.setShortcut(QKeySequence("Ctrl+Shift+["))
         send_to_back_action.triggered.connect(lambda: self.current_canvas_action("send_selected_to_back"))
+        self.register_action("arrange.send_to_back", send_to_back_action)
         arrange_menu.addAction(send_to_back_action)
 
         view_menu = self.menuBar().addMenu("View")
         zoom_in_action = QAction("Zoom In", self)
         zoom_in_action.setShortcuts([QKeySequence("Ctrl++"), QKeySequence("Ctrl+=")])
         zoom_in_action.triggered.connect(lambda: self.current_canvas_action("zoom_by", 1.15))
+        self.register_action("view.zoom_in", zoom_in_action)
         view_menu.addAction(zoom_in_action)
         zoom_out_action = QAction("Zoom Out", self)
         zoom_out_action.setShortcut(QKeySequence("Ctrl+-"))
         zoom_out_action.triggered.connect(lambda: self.current_canvas_action("zoom_by", 1 / 1.15))
+        self.register_action("view.zoom_out", zoom_out_action)
         view_menu.addAction(zoom_out_action)
         reset_zoom_action = QAction("Reset Zoom", self)
         reset_zoom_action.setShortcut(QKeySequence("Ctrl+0"))
         reset_zoom_action.triggered.connect(lambda: self.current_canvas_action("reset_zoom"))
+        self.register_action("view.reset_zoom", reset_zoom_action)
         view_menu.addAction(reset_zoom_action)
+        fit_circuit_action = QAction("Fit Circuit To View", self)
+        fit_circuit_action.setShortcut(QKeySequence("F"))
+        fit_circuit_action.triggered.connect(lambda: self.current_canvas_action("fit_to_circuit"))
+        self.register_action("view.fit_circuit", fit_circuit_action)
+        view_menu.addAction(fit_circuit_action)
         view_menu.addSeparator()
         view_menu.addAction("Toggle Grid", lambda: self.current_canvas_action("toggle_grid"))
         view_menu.addAction("Toggle Snap", lambda: self.current_canvas_action("toggle_snap"))
@@ -214,27 +241,38 @@ class MainWindow(QMainWindow):
         select_action = QAction("Select Tool", self)
         select_action.setShortcut(QKeySequence("V"))
         select_action.triggered.connect(lambda: self.set_tool(Tool.SELECT))
+        self.register_action("tool.select", select_action)
         insert_menu.addAction(select_action)
         wire_action = QAction("Wire", self)
         wire_action.setShortcut(QKeySequence("W"))
         wire_action.triggered.connect(lambda: self.set_tool(Tool.WIRE))
+        self.register_action("tool.wire", wire_action)
         insert_menu.addAction(wire_action)
         direct_wire_action = QAction("Direct Wire", self)
         direct_wire_action.setShortcut(QKeySequence("D"))
         direct_wire_action.triggered.connect(lambda: self.set_tool(Tool.DIRECT_WIRE))
+        self.register_action("tool.direct_wire", direct_wire_action)
         insert_menu.addAction(direct_wire_action)
         text_action = QAction("Text", self)
         text_action.setShortcut(QKeySequence("T"))
         text_action.triggered.connect(lambda: self.set_tool(Tool.TEXT))
+        self.register_action("tool.text", text_action)
         insert_menu.addAction(text_action)
         arrow_action = QAction("Arrow", self)
         arrow_action.setShortcut(QKeySequence("A"))
         arrow_action.triggered.connect(lambda: self.set_tool(Tool.ARROW))
+        self.register_action("tool.arrow", arrow_action)
         insert_menu.addAction(arrow_action)
         highlight_action = QAction("Highlight Box", self)
         highlight_action.setShortcut(QKeySequence("H"))
         highlight_action.triggered.connect(lambda: self.set_tool(Tool.HIGHLIGHT))
+        self.register_action("tool.highlight", highlight_action)
         insert_menu.addAction(highlight_action)
+
+        options_menu = self.menuBar().addMenu("Options")
+        keybindings_action = QAction("Keybindings...", self)
+        keybindings_action.triggered.connect(self.open_keybindings_dialog)
+        options_menu.addAction(keybindings_action)
 
         help_menu = self.menuBar().addMenu("Help")
         help_menu.addAction("About", self.show_about)
@@ -249,7 +287,26 @@ class MainWindow(QMainWindow):
         cancel_action = QAction("Cancel", self)
         cancel_action.setShortcut(QKeySequence("Esc"))
         cancel_action.triggered.connect(self.cancel_current_tool)
+        self.register_action("tool.cancel", cancel_action)
         self.addAction(cancel_action)
+        self.apply_keybindings()
+
+    def register_action(self, action_id: str, action: QAction) -> None:
+        self.actions_by_id[action_id] = action
+
+    def apply_keybindings(self) -> None:
+        for action_id, shortcuts in resolved_keybindings(self.keybinding_overrides).items():
+            action = self.actions_by_id.get(action_id)
+            if action is not None:
+                action.setShortcuts([QKeySequence(shortcut) for shortcut in shortcuts])
+
+    def open_keybindings_dialog(self) -> None:
+        dialog = KeybindingsDialog(self.keybinding_overrides, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        self.keybinding_overrides = dict(dialog.overrides)
+        save_keybinding_overrides(self.keybinding_overrides)
+        self.apply_keybindings()
 
     def current_tab(self) -> DocumentTab | None:
         widget = self.tabs.currentWidget()

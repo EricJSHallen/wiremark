@@ -393,6 +393,30 @@ def test_zoom_by_changes_zoom_level() -> None:
     assert canvas._zoom > 1.0
 
 
+def test_fit_to_circuit_handles_non_empty_document() -> None:
+    app = QApplication.instance() or QApplication(sys.argv)
+    assert app is not None
+
+    document = Document(items=[{"type": "component", "component": "resistor", "x": 500, "y": 500, "stroke": "#000000"}])
+    canvas = CircuitCanvas(document)
+    canvas.resize(600, 400)
+
+    canvas.fit_to_circuit()
+
+    assert canvas._zoom > 0
+
+
+def test_fit_to_circuit_handles_empty_document() -> None:
+    app = QApplication.instance() or QApplication(sys.argv)
+    assert app is not None
+
+    canvas = CircuitCanvas(Document())
+
+    canvas.fit_to_circuit()
+
+    assert canvas._zoom > 0
+
+
 def test_rotating_wire_keeps_points_on_grid() -> None:
     app = QApplication.instance() or QApplication(sys.argv)
     assert app is not None
